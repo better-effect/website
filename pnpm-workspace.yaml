@@ -1,0 +1,6 @@
+# Astro needs the install scripts of these two; pnpm runs no other.
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+engineStrict: true

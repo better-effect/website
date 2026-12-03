@@ -1,0 +1,30 @@
+{
+  "name": "better-effect-website",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "pnpm format-check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "format-check": "oxfmt --check .",
+    "format": "oxfmt .",
+    "lint": "oxlint --deny-warnings .",
+    "typecheck": "astro check",
+    "build": "astro build",
+    "test": "rstest run",
+    "dev": "astro dev"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@astrojs/starlight": "0.43.2",
+    "@rstest/core": "0.12.6",
+    "@types/node": "24.19.4",
+    "astro": "7.4.14",
+    "oxfmt": "0.77.0",
+    "oxlint": "1.95.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.6.0"
+}
