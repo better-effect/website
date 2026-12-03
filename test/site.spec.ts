@@ -66,6 +66,7 @@ Feature: website bootstrap (better-effect/website)
       | forbidden        | no "pull_request_target" key appears anywhere, and no line that is    |
       |                  | not a comment holds "secrets."                                        |
       | uses-empty       | the list of "uses" values is not empty                                |
+      |                  | a "uses" value is a direct "uses" key of a job or of a step           |
       | required-actions | it includes "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" |
       |                  | and "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"     |
       | pinned           | every "uses" value ends in "@" and 40 lowercase hex characters        |
@@ -82,22 +83,23 @@ Feature: website bootstrap (better-effect/website)
     Then their check ids are exactly <ids>, in this order
 
     Examples:
-      | change                                                          | ids                      |
-      | the "contents: read" line turned into a comment                 | permissions              |
-      | the job gets "permissions: write-all"                           | job-permissions          |
-      | the "branches" of "push" changed from [main] to ['**']          | triggers                 |
-      | a "pull_request_target" trigger added under "on"                | triggers, forbidden      |
-      | an "env" that reads "secrets.T" added to the job                | forbidden                |
-      | the checkout commit replaced by the tag "v7"                    | required-actions, pinned |
-      | the "pnpm install --frozen-lockfile" step moved after the check | gate                     |
-      | the "pnpm check" step given "if: false"                         | gate                     |
-      | the gate job given "if: false", so the job is skipped           | gate                     |
-      | the "pnpm check" step given "continue-on-error: true"           | gate                     |
-      | the gate job given "continue-on-error: true"                    | gate                     |
-      | the "push" event given a "paths" filter                         | triggers                 |
-      | the "pull_request" event given a "paths-ignore" filter          | triggers                 |
-      | the gate job given "needs", so a skipped job could skip it      | gate                     |
-      | a second job added next to the gate job                         | gate                     |
+      | change                                                          | ids                          |
+      | the "contents: read" line turned into a comment                 | permissions                  |
+      | the job gets "permissions: write-all"                           | job-permissions              |
+      | the "branches" of "push" changed from [main] to ['**']          | triggers                     |
+      | a "pull_request_target" trigger added under "on"                | triggers, forbidden          |
+      | an "env" that reads "secrets.T" added to the job                | forbidden                    |
+      | the checkout commit replaced by the tag "v7"                    | required-actions, pinned     |
+      | the "pnpm install --frozen-lockfile" step moved after the check | gate                         |
+      | the "pnpm check" step given "if: false"                         | gate                         |
+      | the gate job given "if: false", so the job is skipped           | gate                         |
+      | the "pnpm check" step given "continue-on-error: true"           | gate                         |
+      | the gate job given "continue-on-error: true"                    | gate                         |
+      | the "push" event given a "paths" filter                         | triggers                     |
+      | the "pull_request" event given a "paths-ignore" filter          | triggers                     |
+      | the gate job given "needs", so a skipped job could skip it      | gate                         |
+      | a second job added next to the gate job                         | gate                         |
+      | each "uses" line moved into a "run" heredoc that only prints it | uses-empty, required-actions |
 ```
 
 Unit tests are generated from this BDD description.
@@ -151,7 +153,6 @@ const REQUIRED_ACTIONS: readonly string[] = [
   'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1',
 ];
 const PINNED = /@[0-9a-f]{40}$/;
-const USES = /^\s*(?:-\s+)?uses\s*:(.*)$/;
 const TARGET_TRIGGER = /(?:^|[\s{,])['"]?pull_request_target['"]?\s*:/;
 
 type Build = (config: {
@@ -299,11 +300,13 @@ function isUnconditional(step: readonly string[]): boolean {
   return keysOf(step).every((key) => !CONDITIONS.includes(key));
 }
 
-function usesOf(lines: readonly string[]): readonly string[] {
-  return lines.flatMap((line) => {
-    const value = USES.exec(line)?.[1];
-    return value === undefined ? [] : [scalar(value)];
-  });
+/** The values of the direct `uses` keys of the jobs and their steps; script text does not count. */
+function usesOf(jobs: readonly Entry[]): readonly string[] {
+  return jobs
+    .flatMap((job) => [job.nested, ...stepChunks(under(job.nested, 'steps'))])
+    .flatMap((section) => entries(section))
+    .filter((found) => found.key === 'uses')
+    .map((found) => scalar(found.value));
 }
 
 function hasExactTriggers(lines: readonly string[]): boolean {
@@ -336,7 +339,7 @@ function hasGate(jobs: readonly Entry[]): boolean {
 function workflowProblems(text: string): readonly string[] {
   const lines = yamlLines(text);
   const jobs = entries(under(lines, 'jobs'));
-  const uses = usesOf(lines);
+  const uses = usesOf(jobs);
   const overriding = jobs.filter((job) => keysOf(job.nested).includes('permissions'));
   const forbidden = lines.filter((line) => TARGET_TRIGGER.test(line) || line.includes('secrets.'));
   const missing = REQUIRED_ACTIONS.filter((action) => !uses.includes(action));
@@ -460,6 +463,12 @@ const BROKEN_WORKFLOWS: Change[] = [
     from: /^jobs:\n( +)/m,
     to: 'jobs:\n$1second:\n$1  runs-on: ubuntu-24.04\n$1  steps:\n$1    - run: echo second\n$1',
     ids: ['gate'],
+  },
+  {
+    change: 'each "uses" line moved into a "run" heredoc that only prints it',
+    from: /^( *)(- )?uses: *(.*)$/gm,
+    to: '$1$2run: |\n$1    cat <<EOF\n$1    uses: $3\n$1    EOF',
+    ids: ['uses-empty', 'required-actions'],
   },
 ];
 
