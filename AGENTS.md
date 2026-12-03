@@ -67,9 +67,9 @@ not copy its steps.
   (`owner-merge`).
 - The owner merges the Zephyr Cloud deploy configuration and anything that touches secrets or
   settings (`risk-path`).
-- Once the `main` ruleset exists
-  ([better-effect/effect#788](https://github.com/better-effect/effect/issues/788)), `.github/**`,
-  `AGENTS.md`, `CLAUDE.md` and the `package.json` scripts are risk paths too.
+- That section also lists the risk paths of this repository, under "Risk paths in the target
+  repository". They apply with or without a `main` ruleset, so a pull request that touches one is
+  labelled `risk-path`.
 
 ## 6. Toolchain
 
