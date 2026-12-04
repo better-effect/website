@@ -1,10 +1,21 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
-/** The address the site is published under. */
 export const SITE_URL = 'https://better-effect.website';
+export const SITE_TITLE = 'better-effect';
+export const REPOSITORY_URL = 'https://github.com/better-effect/effect';
+export const RELEASES_FEED_URL = `${REPOSITORY_URL}/releases.atom`;
 
 export default defineConfig({
   site: SITE_URL,
-  integrations: [starlight({ title: 'better-effect' })],
+  integrations: [
+    starlight({
+      title: SITE_TITLE,
+      social: [
+        { icon: 'github', label: 'GitHub repository', href: REPOSITORY_URL },
+        { icon: 'rss', label: 'Releases (Atom feed)', href: RELEASES_FEED_URL },
+      ],
+      sidebar: [{ label: 'Start here', items: [{ slug: 'docs' }] }],
+    }),
+  ],
 });
