@@ -32,6 +32,8 @@ const PROJECT_ENTRIES: readonly string[] = [
 ];
 const SIDEBAR_ENTRY = "{ slug: 'docs' }";
 const MISSING_ENTRY = "{ slug: 'missing' }";
+const SITE_HEADER = /<header\b[^>]*\bclass="header(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/header>/;
+const SIDEBAR = /<nav\b[^>]*\bclass="sidebar(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/nav>/;
 const HEADING = /<h1[^>]*>([^<]*)<\/h1>/;
 const TAGLINE = /<div[^>]*\bclass="[^"]*\btagline\b[^"]*"[^>]*>([^<]*)<\/div>/;
 const SITE_TITLE_LINK = /<a[^>]*\bclass="[^"]*\bsite-title\b[^"]*"[^>]*>([\s\S]*?)<\/a>/;
@@ -39,6 +41,12 @@ const CURRENT_DOCS_LINK =
   /<a\b[^>]*\bhref="\/docs\/"[^>]*\baria-current="page"[^>]*>([\s\S]*?)<\/a>/;
 const TAG = /<[^>]*>/g;
 const HREF = /\bhref="([^"]*)"/g;
+const LINKS_OUTSIDE_THE_SHELL = [
+  '<header class="header"></header>',
+  '<nav class="sidebar print:hidden"></nav>',
+  `<main><a href="${DOCS_PATH}" aria-current="page">Introduction</a></main>`,
+  `<footer><a href="${EXPECTED_REPOSITORY_URL}"></a><a href="${EXPECTED_FEED_URL}"></a></footer>`,
+].join('');
 
 type Build = (config: {
   readonly root: string;
@@ -83,6 +91,13 @@ const hrefsOf = (html: string): readonly string[] =>
 
 const captured = (pattern: RegExp, html: string): string => pattern.exec(html)?.[1] ?? '';
 
+const headerOf = (html: string): string => captured(SITE_HEADER, html);
+
+const sidebarOf = (html: string): string => captured(SIDEBAR, html);
+
+const currentDocsTextOf = (html: string): string =>
+  textOf(captured(CURRENT_DOCS_LINK, sidebarOf(html)));
+
 beforeAll(async () => {
   builtDir = tempDir();
   await buildSite(ROOT, builtDir);
@@ -103,23 +118,32 @@ describe('website shell', () => {
   });
 
   it('[SH-02] [regression] the header names the site as text and holds no image', () => {
-    for (const name of EVERY_PAGE.filter((built) => page(built) !== '')) {
-      const link = captured(SITE_TITLE_LINK, page(name));
+    const rendered = EVERY_PAGE.filter((built) => page(built) !== '');
+    expect(rendered).toEqual(expect.arrayContaining([LANDING, NOT_FOUND]));
+    for (const name of rendered) {
+      const link = captured(SITE_TITLE_LINK, headerOf(page(name)));
       expect(textOf(link)).toBe(EXPECTED_TITLE);
       expect(link).not.toMatch(/<img|<svg/);
     }
   });
 
-  it('[SH-03] every page links the repository and its releases feed', () => {
+  it('[SH-03] the header of every page links the repository and its releases feed', () => {
+    const outside = hrefsOf(headerOf(LINKS_OUTSIDE_THE_SHELL));
+    expect(outside).not.toContain(EXPECTED_REPOSITORY_URL);
+    expect(outside).not.toContain(EXPECTED_FEED_URL);
     for (const name of EVERY_PAGE) {
-      const hrefs = hrefsOf(page(name));
+      const header = headerOf(page(name));
+      expect(header).not.toBe('');
+      const hrefs = hrefsOf(header);
       expect(hrefs).toContain(EXPECTED_REPOSITORY_URL);
       expect(hrefs).toContain(EXPECTED_FEED_URL);
     }
   });
 
   it('[SH-04] the sidebar marks the introduction page as the current page', () => {
-    expect(textOf(captured(CURRENT_DOCS_LINK, page(INTRODUCTION)))).toBe('Introduction');
+    expect(currentDocsTextOf(LINKS_OUTSIDE_THE_SHELL)).toBe('');
+    expect(sidebarOf(page(INTRODUCTION))).not.toBe('');
+    expect(currentDocsTextOf(page(INTRODUCTION))).toBe('Introduction');
   });
 
   it(
